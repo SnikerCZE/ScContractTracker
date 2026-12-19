@@ -32,7 +32,8 @@ public sealed record OverallStats(
     double? BestPerHour = null,
     string? BestPerHourTitle = null,
     long? MaxReward = null,
-    long TotalFees = 0);
+    long TotalFees = 0,
+    long TotalActualPayout = 0);
 
 /// <summary>Jak seskupit kontrakty v historii a statistikách.</summary>
 public enum StatsGrouping
@@ -67,7 +68,8 @@ public sealed record GroupStats(
     int Blueprints,
     DateTimeOffset? LastAccepted,
     IReadOnlyList<Contract> Contracts,
-    long TotalFees = 0);
+    long TotalFees = 0,
+    long TotalActualPayout = 0);
 
 public static class StatisticsService
 {
@@ -98,7 +100,8 @@ public static class StatisticsService
             BestPerHour: paid.Count > 0 ? paid.Max(c => c.RewardPerHour) : null,
             BestPerHourTitle: paid.OrderByDescending(c => c.RewardPerHour).FirstOrDefault()?.Title,
             MaxReward: paid.Count > 0 ? paid.Max(c => c.NetReward) : null,
-            TotalFees: list.Sum(c => c.Fee ?? 0));
+            TotalFees: list.Sum(c => c.Fee ?? 0),
+            TotalActualPayout: list.Sum(c => c.ActualPayout ?? 0));
     }
 
     /// <summary>
@@ -147,7 +150,8 @@ public static class StatisticsService
             Blueprints: list.Sum(c => c.ReceivedBlueprints.Count),
             LastAccepted: list.Count > 0 ? list.Max(c => c.AcceptedAt) : null,
             Contracts: list.OrderByDescending(c => c.AcceptedAt).ToList(),
-            TotalFees: list.Sum(c => c.Fee ?? 0));
+            TotalFees: list.Sum(c => c.Fee ?? 0),
+            TotalActualPayout: list.Sum(c => c.ActualPayout ?? 0));
     }
 
     /// <summary>Úspěšnost = dokončené / ukončené (aktivní se nepočítají).</summary>

@@ -32,6 +32,8 @@ public sealed class Contract
     public string? ContractDefinitionId { get; set; }
 
     public string? Contractor { get; set; }
+    /// <summary>Odkud je zadavatel: "telemetry" (telemetrie hry), "ocr" nebo null (log / ručně / starší data).</summary>
+    public string? ContractorSource { get; set; }
     public string? Description { get; set; }
     /// <summary>Odkud je popis: "ocr" (skutečný text z mobiGlasu) nebo "p4k" (šablona z global.ini v Data.p4k).</summary>
     public string? DescriptionSource { get; set; }
@@ -67,6 +69,32 @@ public sealed class Contract
     /// <summary>Poplatek za přijetí kontraktu (aUEC). Zdroj: OCR („Buy-In“, „Fee“…) nebo ruční zadání.</summary>
     public long? Fee { get; set; }
     public string? FeeSource { get; set; }
+
+    // ---- Telemetrie hry (volitelný zdroj; hodnoty platí pro kontrakt, který měl hráč ve hře sledovaný) ----
+
+    /// <summary>ID definice kontraktu podle telemetrie (stejné pro opakovaná přijetí téhož kontraktu).</summary>
+    public string? TelemetryContractId { get; set; }
+    /// <summary>Název kontraktu, jak ho naposledy poslala telemetrie.</summary>
+    public string? TelemetryTitle { get; set; }
+    /// <summary>Aktuální cíl z HUD (první viditelný aktivní cíl) – text i s dosazenými hodnotami.</summary>
+    public string? TelemetryObjective { get; set; }
+    public int? TelemetryObjectivesCompleted { get; set; }
+    public int? TelemetryObjectivesTotal { get; set; }
+    /// <summary>Kdy kontraktu vyprší čas (null = bez časového limitu nebo neznámo).</summary>
+    public DateTimeOffset? Deadline { get; set; }
+
+    /// <summary>Zůstatek aUEC při přijetí a při dokončení kontraktu (z telemetrie).</summary>
+    public long? BalanceAtAccept { get; set; }
+    public long? BalanceAtCompletion { get; set; }
+    /// <summary>Skutečná výplata: kladný přírůstek zůstatku v okně ±60 s kolem dokončení. Odměnu z OCR nepřepisuje.</summary>
+    public long? ActualPayout { get; set; }
+    /// <summary>V okně skončilo víc kontraktů – přírůstek nejde přiřadit jednomu z nich, výplata se neukládá.</summary>
+    public bool ActualPayoutUncertain { get; set; }
+
+    /// <summary>Telemetrie dodala název, zadavatele i cíl → tato pole se z mobiGlasu (OCR) nečtou. (Metoda – neukládá se.)</summary>
+    public bool HasTelemetryDetails() =>
+        !string.IsNullOrWhiteSpace(TelemetryTitle) && ContractorSource == "telemetry"
+        && !string.IsNullOrWhiteSpace(TelemetryObjective);
 
     /// <summary>Čistý výdělek = odměna − poplatek.</summary>
     public long? NetReward => Reward is { } r ? r - (Fee ?? 0) : null;

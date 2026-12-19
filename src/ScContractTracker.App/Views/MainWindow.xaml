@@ -15,7 +15,7 @@
         <svc:BindingProxy x:Key="VmProxy" Data="{Binding}" />
         <!-- ===== Kompaktní karta kontraktu (2–3 řádky): typ, zadavatel, název, přijetí, aktuální úkol, tlačítka ===== -->
         <DataTemplate x:Key="ContractCompact" DataType="{x:Type vm:ContractViewModel}">
-            <Border Style="{StaticResource Card}" Padding="12,9" Cursor="Hand">
+            <Border Style="{StaticResource StatusCard}" Padding="12,9" Cursor="Hand">
                 <Border.InputBindings>
                     <MouseBinding Gesture="LeftClick" Command="{Binding ToggleCommand}" />
                 </Border.InputBindings>
@@ -39,6 +39,12 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource Chip}">
                             <TextBlock Text="{Binding TypeDisplay, Converter={StaticResource Upper}}" Style="{StaticResource ChipText}" />
                         </Border>
+                        <!-- Ukončený kontrakt (zůstává v přehledu do vyčištění): výrazný štítek s výsledkem -->
+                        <Border DockPanel.Dock="Left" Style="{StaticResource StatusChip}"
+                                Visibility="{Binding IsFinished, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="{Binding StatusText, Converter={StaticResource Upper}}" Style="{StaticResource ChipText}"
+                                       Foreground="{StaticResource TextBrush}" />
+                        </Border>
                         <Button DockPanel.Dock="Right" Content="✎" Padding="7,0" FontSize="12" Margin="6,0,0,0" ToolTip="{svc:Tr Edit.Title}"
                                 Command="{Binding DataContext.EditContractCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                 CommandParameter="{Binding}" />
@@ -50,6 +56,11 @@
                                    Margin="6,0,0,0" VerticalAlignment="Center" Visibility="{Binding HasLogEndHint, Converter={StaticResource BoolToVis}}" />
                         <TextBlock DockPanel.Dock="Right" Text="⚠" Foreground="{StaticResource DiamondBrush}" Margin="6,0,0,0" VerticalAlignment="Center"
                                    ToolTip="{svc:Tr Active.Stale}" Visibility="{Binding IsStale, Converter={StaticResource BoolToVis}}" />
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding DeadlineDisplay}" Foreground="{StaticResource DiamondBrush}" FontSize="11.5"
+                                   FontFamily="{StaticResource HeaderFont}" Margin="6,0,0,0" VerticalAlignment="Center" ToolTip="{svc:Tr Active.Deadline}"
+                                   Visibility="{Binding HasDeadlineDisplay, Converter={StaticResource BoolToVis}}" />
+                        <TextBlock DockPanel.Dock="Right" Text="◉" Foreground="{StaticResource ActiveBorderBrush}" Margin="6,0,0,0" VerticalAlignment="Center"
+                                   ToolTip="{svc:Tr Active.Tracked}" Visibility="{Binding IsTracked, Converter={StaticResource BoolToVis}}" />
                         <TextBlock Text="{Binding GiverName}" Foreground="{StaticResource LabelBrush}" FontFamily="{StaticResource HeaderFont}"
                                    FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                     </DockPanel>
@@ -81,6 +92,9 @@
                                 <Run Text="{Binding MoreOpen, Mode=OneWay}" Foreground="{StaticResource DiamondBrush}" />
                             </TextBlock>
                         </Border>
+                        <TextBlock DockPanel.Dock="Right" Margin="10,0,0,0" VerticalAlignment="Center" MaxWidth="260" TextTrimming="CharacterEllipsis"
+                                   Text="{Binding QuantumDisplay}" Foreground="{StaticResource AccentBrush}" FontFamily="{StaticResource HeaderFont}"
+                                   ToolTip="{svc:Tr Active.Quantum}" Visibility="{Binding HasQuantum, Converter={StaticResource BoolToVis}}" />
                         <TextBlock DockPanel.Dock="Right" Margin="10,0,0,0" VerticalAlignment="Center" MaxWidth="320" TextTrimming="CharacterEllipsis"
                                    Visibility="{Binding HasCurrentLocation, Converter={StaticResource BoolToVis}}">
                             <Run Text="⌖" Foreground="{StaticResource LinkBrush}" />
@@ -223,6 +237,14 @@
                             <DockPanel Margin="0,2" Visibility="{Binding HasFee, Converter={StaticResource BoolToVis}}">
                                 <TextBlock Text="{svc:Tr Col.Net}" Style="{StaticResource FieldLabel}" />
                                 <TextBlock Text="{Binding NetDisplay}" Style="{StaticResource FieldValue}" Foreground="{StaticResource GoodBrush}" />
+                            </DockPanel>
+                            <DockPanel Margin="0,2" Visibility="{Binding HasPayout, Converter={StaticResource BoolToVis}}" ToolTip="{Binding PayoutHint}">
+                                <TextBlock Text="{svc:Tr Col.Payout}" Style="{StaticResource FieldLabel}" />
+                                <TextBlock Text="{Binding PayoutDisplay}" Style="{StaticResource FieldValue}" Foreground="{StaticResource GoodBrush}" Margin="10,0,0,0" />
+                            </DockPanel>
+                            <DockPanel Margin="0,2" Visibility="{Binding HasDeadline, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="{svc:Tr Active.Deadline}" Style="{StaticResource FieldLabel}" />
+                                <TextBlock Text="{Binding DeadlineText}" Style="{StaticResource FieldValue}" />
                             </DockPanel>
                             <DockPanel Margin="0,2">
                                 <TextBlock Text="{svc:Tr Mode.Label}" Style="{StaticResource FieldLabel}" />
@@ -493,6 +515,15 @@
             <StatusBarItem Content="{Binding LocationStatus}" />
             <Separator Style="{StaticResource BarSeparator}" />
             <StatusBarItem Content="{Binding GameDataStatus}" />
+            <Separator Style="{StaticResource BarSeparator}" Visibility="{Binding TelemetryVisible, Converter={StaticResource BoolToVis}}" />
+            <!-- Indikátor telemetrie hry (jen když je zapnutá) -->
+            <StatusBarItem Visibility="{Binding TelemetryVisible, Converter={StaticResource BoolToVis}}" ToolTip="{Binding TelemetryTip}">
+                <StackPanel Orientation="Horizontal">
+                    <Ellipse Style="{StaticResource TelemetryDot}" Tag="{Binding TelemetryStateKey}" />
+                    <TextBlock Text="{Binding TelemetryStatus, Converter={StaticResource Upper}}" Style="{StaticResource TelemetryText}"
+                               Tag="{Binding TelemetryStateKey}" />
+                </StackPanel>
+            </StatusBarItem>
             <StatusBarItem HorizontalAlignment="Right" Content="{Binding UpdateStatus}" />
         </StatusBar>
 
@@ -511,6 +542,9 @@
                                     Command="{Binding CollapseAllCommand}" CommandParameter="active" />
                             <Button DockPanel.Dock="Right" Content="{svc:Tr Active.ExpandAll}" Padding="10,3" FontSize="11" Margin="0,0,14,0"
                                     Command="{Binding ExpandAllCommand}" CommandParameter="active" />
+                            <Button DockPanel.Dock="Right" Content="{svc:Tr Active.ClearFinished}" ToolTip="{svc:Tr Active.ClearFinishedHint}"
+                                    Padding="10,3" FontSize="11" Margin="0,0,14,0" Command="{Binding ClearFinishedCommand}"
+                                    Visibility="{Binding HasFinishedInActive, Converter={StaticResource BoolToVis}}" />
                             <Button DockPanel.Dock="Right" Content="{svc:Tr Active.CompleteAll}" Style="{StaticResource AccentButton}" Padding="10,3" FontSize="11" Margin="0,0,6,0"
                                     Command="{Binding CompleteAllCommand}" />
                             <Button DockPanel.Dock="Right" Content="{svc:Tr Active.AbandonAll}" Style="{StaticResource DangerButton}" Padding="10,3" FontSize="11" Margin="0,0,6,0"
@@ -589,6 +623,8 @@
                                                     SortMemberPath="SortDuration" />
                                 <DataGridTextColumn svc:DataGridColumnChooser.Key="reward" Header="{svc:Tr Col.Reward}" Width="110"
                                                     Binding="{Binding Reward, TargetNullValue='', UpdateSourceTrigger=LostFocus}" />
+                                <DataGridTextColumn svc:DataGridColumnChooser.Key="payout" Header="{svc:Tr Col.Payout}" Binding="{Binding PayoutDisplay, Mode=OneWay}" Width="130" IsReadOnly="True"
+                                                    SortMemberPath="SortPayout" />
                                 <DataGridTextColumn svc:DataGridColumnChooser.Key="fee" Header="{svc:Tr Col.Fee}" Width="95"
                                                     Binding="{Binding Fee, TargetNullValue='', UpdateSourceTrigger=LostFocus}" />
                                 <DataGridTextColumn svc:DataGridColumnChooser.Key="net" Header="{svc:Tr Col.Net}" Binding="{Binding NetDisplay, Mode=OneWay}" Width="110" IsReadOnly="True"
@@ -713,6 +749,7 @@
                                 <DataGridTextColumn svc:DataGridColumnChooser.Key="totaltime" Header="{svc:Tr Col.TotalTime}" Binding="{Binding TotalDuration, Mode=OneWay}" Width="90" />
                                 <DataGridTextColumn svc:DataGridColumnChooser.Key="perhour" Header="{svc:Tr Col.PerHour}" Binding="{Binding PerHour, Mode=OneWay}" Width="95" SortMemberPath="SortPerHour" />
                                 <DataGridTextColumn svc:DataGridColumnChooser.Key="best" Header="{svc:Tr Col.BestPerHour}" Binding="{Binding BestPerHour, Mode=OneWay}" Width="105" SortMemberPath="SortBestPerHour" />
+                                <DataGridTextColumn svc:DataGridColumnChooser.Key="payout" Header="{svc:Tr Col.PayoutTotal}" Binding="{Binding ActualPayout, Mode=OneWay}" Width="130" SortMemberPath="SortActualPayout" />
                                 <DataGridTextColumn svc:DataGridColumnChooser.Key="fees" Header="{svc:Tr Col.Fees}" Binding="{Binding Fees, Mode=OneWay}" Width="100" SortMemberPath="SortFees" />
                                 <DataGridTextColumn svc:DataGridColumnChooser.Key="rep" Header="{svc:Tr Col.Rep}" Binding="{Binding Rep, Mode=OneWay}" Width="90" />
                                 <DataGridTextColumn svc:DataGridColumnChooser.Key="bpcount" Header="{svc:Tr Col.BpCount}" Binding="{Binding Blueprints, Mode=OneWay}" Width="70" />

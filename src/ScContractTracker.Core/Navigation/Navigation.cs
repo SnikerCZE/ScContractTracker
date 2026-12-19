@@ -146,9 +146,27 @@ public sealed class NavigationService
     /// Vrátí nejvýše <paramref name="count"/> nejbližších míst kontraktu vzhledem k hráči.
     /// Primárně podle souřadnic, pokud chybí, podle vzdálenosti ve stromu míst (stejný měsíc &lt; stejná planeta &lt; stejný systém).
     /// </summary>
-    public IReadOnlyList<NavigationTarget> Nearest(Contract contract, string? playerLocation, Vector3d? playerPosition, int count = 3)
+    public IReadOnlyList<NavigationTarget> Nearest(Contract contract, string? playerLocation, Vector3d? playerPosition, int count = 3) =>
+        NearestFrom(contract, _db.Resolve(playerLocation), playerPosition, count);
+
+    /// <summary>
+    /// Poloha z telemetrie hry: nejvnitřnější úroveň hierarchie (místo → měsíc → planeta → systém),
+    /// kterou databáze míst zná – podle zobrazovaného názvu, pak podle stabilního ID.
+    /// </summary>
+    public LocationNode? ResolveHierarchy(Telemetry.LocationSnapshot? location)
     {
-        var here = _db.Resolve(playerLocation);
+        if (location is null) return null;
+        for (var i = location.Hierarchy.Count - 1; i >= 0; i--)
+        {
+            var part = location.Hierarchy[i];
+            if ((_db.Resolve(part.DisplayName) ?? _db.Resolve(part.Id)) is { } node) return node;
+        }
+        return null;
+    }
+
+    /// <summary>Nejbližší místa kontraktu vzhledem k už určenému uzlu polohy hráče.</summary>
+    public IReadOnlyList<NavigationTarget> NearestFrom(Contract contract, LocationNode? here, Vector3d? playerPosition, int count = 3)
+    {
         var herePos = playerPosition ?? here?.EffectivePosition();
 
         var candidates = new List<(LocationNode node, string task)>();

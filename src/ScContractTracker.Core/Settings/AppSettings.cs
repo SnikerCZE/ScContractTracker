@@ -40,6 +40,17 @@ public sealed class AppSettings
 
     public bool AlwaysOnTop { get; set; }
 
+    // ---- Telemetrie hry (volitelný zdroj dat; ve výchozím stavu vypnuto = žádné spojení) ----
+
+    public bool TelemetryEnabled { get; set; }
+    public string TelemetryHost { get; set; } = Telemetry.TelemetryOptions.DefaultHost;
+    public int TelemetryPort { get; set; } = Telemetry.TelemetryOptions.DefaultPort;
+    /// <summary>
+    /// Passphrase z nastavení hry, zašifrovaná Windows DPAPI pro aktuálního uživatele (Base64).
+    /// V čitelné podobě se nikdy neukládá ani neloguje.
+    /// </summary>
+    public string TelemetryPassphraseProtected { get; set; } = "";
+
     /// <summary>Výchozí režim dokončení nových kontraktů: "Auto" (podle logu) nebo "Manual" (tlačítkem).</summary>
     public string DefaultCompletionMode { get; set; } = "Auto";
 
