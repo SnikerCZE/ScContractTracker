@@ -2,6 +2,10 @@
 
 **English** · [Čeština](README.cs.md)
 
+[![Support on Ko-fi](https://img.shields.io/badge/Support%20development%20on%20Ko--fi-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/snikercze)
+
+**The app is free and always will be.** If it helps you, you can voluntarily support its development – it does not unlock anything.
+
 A Windows desktop app for **Star Citizen** that tracks your accepted contracts,
 measures how long they take and calculates your **earnings in aUEC per hour**.
 
