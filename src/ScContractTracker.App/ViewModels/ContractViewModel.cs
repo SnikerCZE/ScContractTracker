@@ -3,6 +3,7 @@ using System.Windows.Input;
 using ScContractTracker.App.Services;
 using ScContractTracker.Core.Models;
 using ScContractTracker.Core.Navigation;
+using ScContractTracker.Core.Telemetry;
 using ScContractTracker.Core.Tracking;
 
 namespace ScContractTracker.App.ViewModels;
@@ -123,6 +124,36 @@ public sealed class ContractViewModel : ObservableObject
         }
     }
     public string NetDisplay => _model.NetReward is { } n ? "¤ " + Fmt.Money(n) : "–";
+
+    // ---- Skutečná výplata podle zůstatku z telemetrie hry ----
+    /// <summary>Částka, „nejisté“ (víc dokončení v jednom okně), nebo prázdné (telemetrie neběžela).</summary>
+    public string PayoutDisplay => _model.ActualPayout is { } p ? Fmt.Money(p)
+        : _model.ActualPayoutUncertain ? Loc.Instance["Payout.Uncertain"] : "";
+    public bool HasPayout => PayoutDisplay.Length > 0;
+    public string? PayoutHint => _model.ActualPayoutUncertain ? Loc.Instance["Payout.UncertainHint"] : null;
+    public long SortPayout => _model.ActualPayout ?? (_model.ActualPayoutUncertain ? 0 : -1);
+
+    // ---- Živé údaje z telemetrie (jen u kontraktu, který má hráč ve hře právě sledovaný) ----
+    private bool _isTracked;
+    public bool IsTracked => _isTracked && IsActive;
+    private string _quantumDisplay = "";
+    /// <summary>„» ArcCorp · 1:12 · 24.3 Gm“ – probíhající kvantový skok.</summary>
+    public string QuantumDisplay => IsTracked ? _quantumDisplay : "";
+    public bool HasQuantum => QuantumDisplay.Length > 0;
+    public bool HasDeadline => _model.Deadline is not null;
+    public string DeadlineText => Fmt.Time(_model.Deadline);
+    /// <summary>Zbývající čas do vypršení kontraktu (jen u aktivního).</summary>
+    public string DeadlineDisplay
+    {
+        get
+        {
+            if (!IsActive || _model.Deadline is not { } end) return "";
+            var left = end - DateTimeOffset.UtcNow;
+            return left <= TimeSpan.Zero ? Loc.Instance["Active.DeadlineOver"]
+                : Loc.Instance.Format("Active.DeadlineLeft", Fmt.Duration(left));
+        }
+    }
+    public bool HasDeadlineDisplay => DeadlineDisplay.Length > 0;
     public long SortNet => _model.NetReward ?? long.MinValue;
 
     // ---- Režim dokončení ----
@@ -161,7 +192,8 @@ public sealed class ContractViewModel : ObservableObject
     private ObjectiveItem? _current;
     public ObjectiveItem? Current => _current;
     public bool HasCurrent => _current is not null;
-    public string CurrentText => _current?.Text
+    public string CurrentText => (IsTracked && !string.IsNullOrWhiteSpace(_model.TelemetryObjective) ? _model.TelemetryObjective : null)
+        ?? _current?.Text
         ?? (Objectives.Count > 0 && Objectives.All(o => o.Completed || o.Cancelled)
             ? Loc.Instance["Active.AllDone"] : Loc.Instance["Active.NoObjective"]);
     public string? CurrentLocation => _current?.Location ?? Nearest.FirstOrDefault()?.Name;
@@ -172,6 +204,9 @@ public sealed class ContractViewModel : ObservableObject
     {
         get
         {
+            // Sledovaný kontrakt: počty přesně podle HUD z telemetrie.
+            if (IsTracked && _model.TelemetryObjectivesTotal is > 0 and var total)
+                return $"{_model.TelemetryObjectivesCompleted ?? 0}/{total}";
             var all = Objectives.Count(o => !o.Cancelled);
             return all == 0 ? "" : $"{Objectives.Count(o => o.Completed)}/{all}";
         }
@@ -254,8 +289,15 @@ public sealed class ContractViewModel : ObservableObject
 
         Nearest.Clear();
         if (nav is not null && model.Status == ContractStatus.Active)
-            foreach (var t in nav.Nearest(model, player.LastLocation, player.LastPosition))
+        {
+            // Poloha z telemetrie hry má přednost před odhadem z logu; souřadnice z /showlocation jen pokud jsou novější.
+            var telemetryHere = nav.ResolveHierarchy(player.TelemetryLocation);
+            var here = telemetryHere ?? nav.Database.Resolve(player.LastLocation);
+            var position = telemetryHere is not null && player.LastPositionTime < player.TelemetryLocationTime
+                ? null : player.LastPosition;
+            foreach (var t in nav.NearestFrom(model, here, position))
                 Nearest.Add(new NavTargetViewModel(t));
+        }
 
         OnPropertyChanged(string.Empty); // všechny vlastnosti
         // Živé seskupování v historii reaguje jen na konkrétní názvy vlastností.
@@ -268,9 +310,34 @@ public sealed class ContractViewModel : ObservableObject
     private string? LocationName(string? raw) =>
         string.IsNullOrWhiteSpace(raw) ? null : _nav?.Database.Resolve(raw)?.Name ?? raw;
 
-    public void Tick()
+    /// <summary>Volá se 1× za vteřinu u aktivních kontraktů: běžící čas a živé údaje z telemetrie.</summary>
+    public void Tick(bool isTracked = false, QuantumTravelSnapshot? quantum = null)
     {
         OnPropertyChanged(nameof(Elapsed));
         OnPropertyChanged(nameof(ElapsedShort));
+        if (_model.Deadline is not null)
+        {
+            OnPropertyChanged(nameof(DeadlineDisplay));
+            OnPropertyChanged(nameof(HasDeadlineDisplay));
+        }
+
+        var quantumText = isTracked ? FormatQuantum(quantum) : "";
+        if (isTracked == _isTracked && quantumText == _quantumDisplay) return;
+        _isTracked = isTracked;
+        _quantumDisplay = quantumText;
+        foreach (var name in new[] { nameof(IsTracked), nameof(QuantumDisplay), nameof(HasQuantum), nameof(CurrentText),
+                     nameof(Progress), nameof(HasProgress) })
+            OnPropertyChanged(name);
+    }
+
+    private static string FormatQuantum(QuantumTravelSnapshot? q)
+    {
+        if (q is null) return "";
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(q.Destination)) parts.Add(q.Destination!);
+        if (q.EtaSeconds is { } eta and >= 0) parts.Add(Fmt.Duration(TimeSpan.FromSeconds(Math.Ceiling(eta))));
+        if (q.RemainingDistanceMeters is { } m and >= 0)
+            parts.Add(m >= 1e9 ? $"{m / 1e9:0.0} Gm" : m >= 1e6 ? $"{m / 1e6:0.0} Mm" : $"{m / 1e3:0} km");
+        return parts.Count == 0 ? "" : "» " + string.Join(" · ", parts);
     }
 }

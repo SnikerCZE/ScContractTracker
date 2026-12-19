@@ -16,7 +16,9 @@ using ScContractTracker.Core.Ocr;
 using ScContractTracker.Core.Settings;
 using ScContractTracker.Core.Stats;
 using ScContractTracker.Core.Storage;
+using ScContractTracker.Core.Telemetry;
 using ScContractTracker.Core.Tracking;
+using ScContractTracker.Telemetry;
 
 namespace ScContractTracker.App.ViewModels;
 
@@ -83,6 +85,8 @@ public sealed class GroupStatsRow : ObservableObject
     public string Rep => Stats.TotalRep > 0 ? Fmt.Money(Stats.TotalRep) : "–";
     public int Blueprints => Stats.Blueprints;
     public string Fees => Stats.TotalFees > 0 ? Fmt.Money(Stats.TotalFees) : "–";
+    public string ActualPayout => Stats.TotalActualPayout > 0 ? Fmt.Money(Stats.TotalActualPayout) : "–";
+    public long SortActualPayout => Stats.TotalActualPayout;
     public long SortFees => Stats.TotalFees;
     public string BlueprintNames => string.Join(", ", Stats.Contracts.SelectMany(c => c.ReceivedBlueprints)
         .Distinct(StringComparer.OrdinalIgnoreCase));
@@ -102,6 +106,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private readonly CaptureService _capture = new();
     private readonly GameScreenshotWatcher _screenshots = new();
     private readonly UpdateService _updates = new();
+    private readonly GrpcTelemetrySource _telemetry = new();
+    private TelemetryOptions? _telemetryOptions;
+    private volatile QuantumTravelSnapshot? _quantum;
     private readonly DispatcherTimer _timer;
     private readonly HashSet<string> _enrichAttempted = new();
     /// <summary>Jeden view model na kontrakt – sdílený aktivní kartou, historií i statistikami (drží stav rozbalení).</summary>
@@ -142,6 +149,24 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _monitor.StateChanged += _ => _ui.InvokeAsync(UpdateMobiStatus);
 
         _clipboard.TextCopied += OnClipboardText;
+
+        // Telemetrie hry: události chodí z vlákna streamu a jen při změně (ne 20× za vteřinu).
+        _telemetry.StateChanged += state =>
+        {
+            _tracker.SetTelemetryOnline(state == TelemetryConnectionState.Connected, DateTimeOffset.UtcNow);
+            if (state != TelemetryConnectionState.Connected) _quantum = null;
+            _ui.InvokeAsync(UpdateTelemetryStatus);
+        };
+        _telemetry.TrackedContractChanged += snapshot => _tracker.ApplyTrackedContract(snapshot, DateTimeOffset.UtcNow);
+        _telemetry.WalletChanged += wallet => _tracker.ApplyWallet(wallet);
+        _telemetry.LocationChanged += location => _tracker.ApplyTelemetryLocation(location, DateTimeOffset.UtcNow);
+        _telemetry.QuantumTravelChanged += quantum => _quantum = quantum;
+        _telemetry.GameStateChanged += state =>
+        {
+            _tracker.ApplyTelemetryGameState(state);
+            _ui.InvokeAsync(UpdateTelemetryStatus);
+        };
+        _telemetry.Error += AppPaths.LogError;
 
         Loc.Instance.LanguageChanged += () => { _dirty = true; OnPropertyChanged(nameof(StatsGroupHeader)); RebuildLanguageMenus(); UpdateAllStatus(); };
 
@@ -315,6 +340,18 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public string LocationStatus { get => _locationStatus; private set => Set(ref _locationStatus, value); }
     private string _gameDataStatus = "";
     public string GameDataStatus { get => _gameDataStatus; private set => Set(ref _gameDataStatus, value); }
+    // ---- Indikátor telemetrie hry (stavový řádek) ----
+    private bool _telemetryVisible;
+    /// <summary>Indikátor je vidět jen se zapnutou telemetrií.</summary>
+    public bool TelemetryVisible { get => _telemetryVisible; private set => Set(ref _telemetryVisible, value); }
+    private string _telemetryStateKey = "Disabled";
+    /// <summary>Disabled / Disconnected / Connecting / Connected / BadPassphrase / NoPassphrase – určuje barvu indikátoru.</summary>
+    public string TelemetryStateKey { get => _telemetryStateKey; private set => Set(ref _telemetryStateKey, value); }
+    private string _telemetryStatus = "";
+    public string TelemetryStatus { get => _telemetryStatus; private set => Set(ref _telemetryStatus, value); }
+    private string _telemetryTip = "";
+    public string TelemetryTip { get => _telemetryTip; private set => Set(ref _telemetryTip, value); }
+
     private string _updateStatus = "";
     public string UpdateStatus { get => _updateStatus; private set => Set(ref _updateStatus, value); }
 
@@ -352,6 +389,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         ApplyHooks(window);
         StartLogWatcher();
         StartScreenshotWatcher();
+        ApplyTelemetrySettings();
         _ = LoadGameDataAsync();
         _timer.Start();
         UpdateAllStatus();
@@ -382,6 +420,46 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         if (!_settings.WatchGameScreenshots) return;
         try { _screenshots.Start(_settings.GamePath); }
         catch (Exception ex) { AppPaths.LogError(ex); }
+    }
+
+    /// <summary>
+    /// Zapne / vypne / přepojí telemetrii podle nastavení. Vypnuto = žádné spojení.
+    /// Beze změny adresy a passphrase běžící spojení nepřerušuje.
+    /// </summary>
+    private void ApplyTelemetrySettings()
+    {
+        var passphrase = _settings.TelemetryEnabled ? SecretProtector.Unprotect(_settings.TelemetryPassphraseProtected) : "";
+        var options = _settings.TelemetryEnabled && passphrase.Length > 0
+            ? new TelemetryOptions(_settings.TelemetryHost, _settings.TelemetryPort, passphrase)
+            : null;
+        if (options != _telemetryOptions || _telemetry.State == TelemetryConnectionState.BadPassphrase)
+        {
+            _telemetryOptions = options;
+            if (options is null) _telemetry.Stop();
+            else _telemetry.Start(options);
+        }
+        UpdateTelemetryStatus();
+    }
+
+    private void UpdateTelemetryStatus()
+    {
+        var L = Loc.Instance;
+        TelemetryVisible = _settings.TelemetryEnabled;
+        var key = !_settings.TelemetryEnabled ? "Disabled"
+            : _telemetryOptions is null ? "NoPassphrase"
+            : _telemetry.State switch
+            {
+                TelemetryConnectionState.Connected => "Connected",
+                TelemetryConnectionState.Connecting => "Connecting",
+                TelemetryConnectionState.BadPassphrase => "BadPassphrase",
+                _ => "Disconnected"
+            };
+        TelemetryStateKey = key;
+        var text = $"{L["Telemetry.Label"]}: {L["Telemetry.State." + key]}";
+        if (key == "Connected" && _tracker.Player.GameState is not GameSessionState.Unknown and var game)
+            text += " · " + L["Telemetry.Game." + game];
+        TelemetryStatus = text;
+        TelemetryTip = key == "Disabled" ? "" : L.Format("Telemetry.Tip." + key, _telemetryOptions?.ToString() ?? "");
     }
 
     private void StartLogWatcher()
@@ -431,7 +509,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             _dirty = false;
             Refresh();
         }
-        foreach (var c in ActiveContracts) c.Tick();
+        _tracker.ResolveTelemetryPayouts(DateTimeOffset.UtcNow);
+        var tracked = _tracker.TelemetryTrackedId;
+        var quantum = _quantum;
+        foreach (var c in ActiveContracts) c.Tick(c.Id == tracked, quantum);
         UpdateLogStatus();
         UpdateLocationStatus();
     }
@@ -598,6 +679,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         UpdateMobiStatus();
         UpdateLocationStatus();
         UpdateGameDataStatus();
+        UpdateTelemetryStatus();
         OnPropertyChanged(nameof(WindowTitle));
     }
 
@@ -627,8 +709,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private void UpdateLocationStatus()
     {
         var p = _tracker.Player;
-        var name = _nav?.Database.Resolve(p.LastLocation)?.Name ?? p.LastLocation;
-        if (p.LastPosition is { } pos && (name is null || p.LastPositionTime > p.LastLocationTime))
+        // Poloha z telemetrie hry (je-li k dispozici) má přednost před odhadem z logu.
+        var telemetry = p.TelemetryLocation;
+        var name = telemetry?.DisplayText ?? _nav?.Database.Resolve(p.LastLocation)?.Name ?? p.LastLocation;
+        if (p.LastPosition is { } pos && (name is null || p.LastPositionTime > (telemetry is null ? p.LastLocationTime : p.TelemetryLocationTime)))
             name = (name is null ? "" : name + " · ") + $"x {pos.X / 1000:N0} km, y {pos.Y / 1000:N0} km, z {pos.Z / 1000:N0} km";
         LocationStatus = name is null ? Loc.Instance["Bar.LocationUnknown"] : Loc.Instance.Format("Bar.Location", name);
     }
@@ -766,7 +850,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private void OpenSettings()
     {
         var copy = _settings.Clone();
-        var dlg = new SettingsWindow(copy, Loc.Instance.Available, GameLanguageList) { Owner = Application.Current.MainWindow };
+        var dlg = new SettingsWindow(copy, Loc.Instance.Available, GameLanguageList, TelemetryStateKey) { Owner = Application.Current.MainWindow };
         if (dlg.ShowDialog() != true) return;
 
         var pathChanged = !string.Equals(copy.GamePath, _settings.GamePath, StringComparison.OrdinalIgnoreCase);
@@ -780,6 +864,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _monitor.WatchDuration = TimeSpan.FromSeconds(Math.Clamp(_settings.OcrWatchSeconds, 5, 300));
         _mobiParser.ListColumnSplit = _settings.ListColumnSplit;
         _capture.Method = ParseCaptureMethod(_settings.CaptureMethod);
+        ApplyTelemetrySettings();
 
         if (appLangChanged) Loc.Instance.SetLanguage(_settings.AppLanguage);
         if (gameLangChanged) SetGameLanguage(_settings.GameLanguage);
@@ -1007,6 +1092,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         _timer.Stop();
+        _telemetry.Dispose();
         _watcher?.Dispose();
         _monitor.Dispose();
         _screenshots.Dispose();

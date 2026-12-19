@@ -236,6 +236,70 @@
         </Setter>
     </Style>
 
+    <Style TargetType="PasswordBox">
+        <Setter Property="Background" Value="#111A21" />
+        <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+        <Setter Property="BorderBrush" Value="#34546A" />
+        <Setter Property="CaretBrush" Value="{StaticResource TextBrush}" />
+        <Setter Property="SelectionBrush" Value="{StaticResource AccentBrush}" />
+        <Setter Property="Padding" Value="6,4" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="PasswordBox">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="1" CornerRadius="4">
+                        <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Indikátor telemetrie hry: Tag = stav (Connected / Connecting / Disconnected / BadPassphrase / NoPassphrase) -->
+    <Style x:Key="TelemetryDot" TargetType="Ellipse">
+        <Setter Property="Width" Value="8" />
+        <Setter Property="Height" Value="8" />
+        <Setter Property="Margin" Value="0,0,6,0" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Fill" Value="{StaticResource MutedBrush}" />
+        <Style.Triggers>
+            <Trigger Property="Tag" Value="Connected">
+                <Setter Property="Fill" Value="{StaticResource GoodBrush}" />
+            </Trigger>
+            <Trigger Property="Tag" Value="Connecting">
+                <Setter Property="Fill" Value="{StaticResource DiamondBrush}" />
+            </Trigger>
+            <Trigger Property="Tag" Value="BadPassphrase">
+                <Setter Property="Fill" Value="{StaticResource BadBrush}" />
+            </Trigger>
+            <Trigger Property="Tag" Value="NoPassphrase">
+                <Setter Property="Fill" Value="{StaticResource BadBrush}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="TelemetryText" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource HeaderFont}" />
+        <Setter Property="FontSize" Value="11.5" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Foreground" Value="{StaticResource LabelBrush}" />
+        <Style.Triggers>
+            <Trigger Property="Tag" Value="Connected">
+                <Setter Property="Foreground" Value="{StaticResource GoodBrush}" />
+            </Trigger>
+            <Trigger Property="Tag" Value="BadPassphrase">
+                <Setter Property="Foreground" Value="{StaticResource BadBrush}" />
+            </Trigger>
+            <Trigger Property="Tag" Value="NoPassphrase">
+                <Setter Property="Foreground" Value="{StaticResource BadBrush}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
     <Style TargetType="CheckBox">
         <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
         <Setter Property="Margin" Value="0,4" />

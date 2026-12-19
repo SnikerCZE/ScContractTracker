@@ -5,7 +5,8 @@
 A Windows desktop app for **Star Citizen** that tracks your accepted contracts,
 measures how long they take and calculates your **earnings in aUEC per hour**.
 
-> Unofficial fan-made tool, not affiliated with Cloud Imperium Games.
+> Unofficial, independent fan-made tool. It is not affiliated with, endorsed by or supported by
+> Roberts Space Industries (RSI) or Cloud Imperium Games (CIG).
 > The app does not modify the game, does not read its memory and sends nothing to the game.
 
 ## Features
@@ -26,6 +27,8 @@ measures how long they take and calculates your **earnings in aUEC per hour**.
 - **AUTO / MANUAL completion mode** – a contract ends on its own based on the game, or only when you press a button in the app.
 - **Import of older history** from previous game sessions.
 - **Customisable tables** – show/hide columns, width and order (right-click the header).
+- **Game telemetry (optional)** – live objective, progress and time limit of the contract you track in game,
+  the actual payout taken from your balance and your exact location. Off by default.
 - **Automatic updates** – new versions download by themselves.
 
 ## Installation
@@ -52,6 +55,36 @@ measures how long they take and calculates your **earnings in aUEC per hour**.
 - **Game crash:** accepted contracts stay active (just like in the game). Logging out or quitting the game via the menu ends them.
 - **If the app reads wrong values:** use *Help › Save OCR diagnostics* and send the saved files in [Issues](../../issues).
 
+## Game telemetry (optional)
+
+Star Citizen has an official local telemetry service. If you turn it on, the app gets more precise data
+without reading the mobiGlas. It is **off by default** – when it is off, the app makes no connection at all.
+
+1. Telemetry is disabled in the game by default. Add this line to `user.cfg` in the game folder yourself
+   (the app never changes game files) and restart the game:
+
+   ```
+   server.game.telemetry.enabled = 1
+   ```
+2. In the game, copy the passphrase from *Options › Comms, FOIP, VR & Head Tracking*.
+3. In the app open *Settings › Preferences › Game telemetry*, tick the switch, paste the passphrase and press
+   **Test connection**. The address and port (`127.0.0.1:2942`) normally stay as they are.
+
+A small indicator in the status bar shows the state: *Disconnected / Connecting / Connected / Wrong passphrase*.
+If the game rejects the passphrase (for example after you generate a new one in game), paste the new one in the settings.
+
+What you get:
+
+- **Tracked contract** – title, contractor, current objective, progress (N/M) and time limit of the contract
+  you track in game. Telemetry only reports the tracked contract; the others keep working as before.
+- **Actual payout** – the increase of your aUEC balance within a minute of completing a contract, shown in its own
+  column in History and Statistics (hide it by right-clicking the table header). The reward read from the mobiGlas
+  is kept as is. If several contracts finish within the same minute, the payout is marked as uncertain instead.
+- **Location** – your current place for the *3 nearest locations*, without typing `/showlocation`.
+- **Quantum travel** – destination, time and distance left on the card of the tracked contract.
+
+The description, offered reward and acceptance fee are still read from the mobiGlas.
+
 ## Languages
 
 In *Settings* you set the **app language** and the **game language** (the language you play in) separately.
@@ -61,6 +94,12 @@ English, Czech and German are built in.
 
 Everything stays on your computer in `%AppData%\ScContractTracker` (history, settings).
 The app sends nothing; it only connects to GitHub to check for new versions (can be turned off in settings).
+
+With game telemetry turned on, the app additionally connects to the game's telemetry service **on your own computer**
+and reads: the tracked contract (title, contractor, current objective, progress, time limit), your aUEC balance,
+your location, the quantum travel target and the game state (menu / loading / in game). It only reads this data –
+it never triggers any action in the game and sends none of it off your computer. Your player name is neither stored
+nor shown. The passphrase is saved encrypted for your Windows account.
 
 ## Support
 
@@ -73,4 +112,9 @@ Report them in [Issues](../../issues).
 ## License
 
 MIT © 2026 Jiří Libich.
-Star Citizen® is a trademark of Cloud Imperium Rights LLC. This project is not affiliated with Cloud Imperium Games.
+Star Citizen® is a trademark of Cloud Imperium Rights LLC. This project is unofficial and independent; it is not
+affiliated with, endorsed by or supported by Roberts Space Industries or Cloud Imperium Games.
+
+The telemetry interface definitions in `src/ScContractTracker.Telemetry/Protos` come from
+[cig-oss/sc-stardeck-plugin](https://github.com/cig-oss/sc-stardeck-plugin) and are covered by the
+Star Citizen Developer Terms, not by the MIT license of this project.

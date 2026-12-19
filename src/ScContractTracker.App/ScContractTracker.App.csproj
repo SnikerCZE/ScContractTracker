@@ -29,6 +29,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\ScContractTracker.Core\ScContractTracker.Core.csproj" />
+    <ProjectReference Include="..\ScContractTracker.Telemetry\ScContractTracker.Telemetry.csproj" />
   </ItemGroup>
 
   <ItemGroup>

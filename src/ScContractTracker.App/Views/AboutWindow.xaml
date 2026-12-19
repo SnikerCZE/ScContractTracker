@@ -18,6 +18,7 @@
 
         <TextBlock Text="{svc:Tr About.Description}" TextWrapping="Wrap" Margin="0,18,0,0" />
         <TextBlock Text="{svc:Tr About.Disclaimer}" TextWrapping="Wrap" Style="{StaticResource Muted}" FontSize="11" Margin="0,10,0,0" />
+        <TextBlock Text="{svc:Tr About.Telemetry}" TextWrapping="Wrap" Style="{StaticResource Muted}" FontSize="11" Margin="0,6,0,0" />
 
         <TextBlock Style="{StaticResource SectionLabel}" Text="GitHub" Margin="0,18,0,2" />
         <Button x:Name="RepoLink" Style="{StaticResource LinkButton}" HorizontalAlignment="Left" Click="Repo_Click" />

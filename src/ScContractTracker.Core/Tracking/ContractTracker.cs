@@ -11,7 +11,7 @@ namespace ScContractTracker.Core.Tracking;
 /// a snímky mobiGlasu z OCR (odměna, zadavatel, cíle). Operace jsou idempotentní,
 /// takže opakované přečtení stejného logu nevytvoří duplicity.
 /// </summary>
-public sealed class ContractTracker
+public sealed partial class ContractTracker
 {
     private readonly object _lock = new();
     private readonly Dictionary<string, Contract> _contracts = new(StringComparer.OrdinalIgnoreCase);
@@ -90,6 +90,8 @@ public sealed class ContractTracker
     private bool ApplyCore(GameEvent ev)
     {
         var changed = ApplyCoreInner(ev);
+        if (ev.Kind is GameEventKind.ContractAccepted or GameEventKind.ContractMetadata)
+            changed |= RetryPendingTracked(ev.Time);
         if (ev.MissionId is not null && _contracts.TryGetValue(ev.MissionId, out var seen)
             && (seen.LastSeen is null || ev.Time > seen.LastSeen))
             seen.LastSeen = ev.Time;
@@ -160,6 +162,7 @@ public sealed class ContractTracker
             else
             {
                 c = new Contract { Id = ev.MissionId, AcceptedAt = ev.Time, Title = ev.ContractRecord ?? "", CompletionMode = DefaultCompletionMode };
+                NoteBalanceAtAccept(c, ev.Time);
             }
             _contracts[c.Id] = c;
         }
@@ -225,6 +228,7 @@ public sealed class ContractTracker
                 CompletionMode = DefaultCompletionMode
             };
             _contracts[c.Id] = c;
+            NoteBalanceAtAccept(c, ev.Time);
             ApplyTags(c, ev.Tags);
             ApplyPendingGiver(c);
             RetireReplaced(c, ev.Time);
@@ -232,6 +236,7 @@ public sealed class ContractTracker
         }
 
         var changed = ApplyTags(c, ev.Tags);
+        NoteBalanceAtAccept(c, ev.Time);
         // Hra kontrakt po přihlášení znovu ohlásila → nebyl zrušen (pád, zavření okna)
         changed |= ev.MissionId is not null && c.Id == ev.MissionId && Reactivate(c, ev.Time);
         changed |= ApplyPendingGiver(c);
@@ -260,7 +265,11 @@ public sealed class ContractTracker
             if (c.LogFinishedAt is not null) return tagged;
             c.LogFinishedAt = ev.Time;
             c.LogFinishStatus = status;
-            if (status == ContractStatus.Completed) AssignRecentRewards(c, ev.Time);
+            if (status == ContractStatus.Completed)
+            {
+                AssignRecentRewards(c, ev.Time);
+                NoteCompletionForPayout(c, ev.Time);
+            }
             return true;
         }
         c.Status = status;
@@ -274,6 +283,7 @@ public sealed class ContractTracker
                 o.CompletedAt = ev.Time;
             }
             AssignRecentRewards(c, ev.Time);
+            NoteCompletionForPayout(c, ev.Time);
         }
         return true;
     }
@@ -406,9 +416,10 @@ public sealed class ContractTracker
 
     public static bool NeedsOcr(Contract c) =>
         c.Reward is null || c.RewardSource == "ocr~"
-        || string.IsNullOrWhiteSpace(c.Contractor)
         || string.IsNullOrWhiteSpace(c.Description) || c.DescriptionSource == "p4k"
-        || !c.Objectives.Any(o => o.Text.Length > 0);
+        // Název, zadavatele a cíl dodala telemetrie hry → kvůli nim se mobiGlas nečte.
+        || (!c.HasTelemetryDetails()
+            && (string.IsNullOrWhiteSpace(c.Contractor) || !c.Objectives.Any(o => o.Text.Length > 0)));
 
     public bool IsStale(Contract c) =>
         c.Status == ContractStatus.Active && Player.SessionStart is { } s && (c.LastSeen ?? c.AcceptedAt) < s;
@@ -656,7 +667,14 @@ public sealed class ContractTracker
                 if (c is not null)
                 {
                     var changed = false;
-                    if (d.Contractor is { Length: > 0 } && c.Contractor != d.Contractor && !c.IsManual("giver")) { c.Contractor = d.Contractor; changed = true; }
+                    // Pole, která už dodala telemetrie hry (zadavatel, cíl), se z OCR nepřepisují.
+                    var fromTelemetry = c.HasTelemetryDetails();
+                    if (!fromTelemetry && d.Contractor is { Length: > 0 } && c.Contractor != d.Contractor && !c.IsManual("giver"))
+                    {
+                        c.Contractor = d.Contractor;
+                        c.ContractorSource = "ocr";
+                        changed = true;
+                    }
                     if (d.Fee is { } fee && c.FeeSource != "manual" && c.Fee != fee) { c.Fee = fee; c.FeeSource = "ocr"; changed = true; }
                     // Skutečný text z mobiGlasu má přednost před šablonou z Data.p4k (ta má místo hodnot ~mission(...) proměnné).
                     if (d.Description is { Length: > 0 } && (c.Description is null || c.DescriptionSource == "p4k") && !c.IsManual("description"))
@@ -666,7 +684,8 @@ public sealed class ContractTracker
                         changed = true;
                     }
                     if (d.Reward is { } r && c.RewardSource is null or "ocr" or "ocr~" && c.Reward != r) { c.Reward = r; c.RewardSource = "ocr"; changed = true; }
-                    foreach (var o in d.Objectives) changed |= AddObjectiveText(c, o);
+                    if (!fromTelemetry)
+                        foreach (var o in d.Objectives) changed |= AddObjectiveText(c, o);
                     if (d.PotentialBlueprints is { Count: > 0 } bps && bps.Count >= c.PotentialBlueprints.Count
                         && !bps.SequenceEqual(c.PotentialBlueprints))
                     {
@@ -769,6 +788,11 @@ public sealed class PlayerState
     /// <summary>Souřadnice z /showlocation (schránka), v metrech.</summary>
     public Navigation.Vector3d? LastPosition { get; set; }
     public DateTimeOffset? LastPositionTime { get; set; }
+    /// <summary>Poloha z telemetrie hry (null = telemetrie neběží nebo polohu nezná) – má přednost před odhadem z logu.</summary>
+    public Telemetry.LocationSnapshot? TelemetryLocation { get; set; }
+    public DateTimeOffset? TelemetryLocationTime { get; set; }
+    /// <summary>Stav hry podle telemetrie – jen doplňkový signál, o odhlášení × pádu rozhoduje Game.log.</summary>
+    public Telemetry.GameSessionState GameState { get; set; }
     /// <summary>Začátek aktuální herní relace (první řádek Game.logu).</summary>
     public DateTimeOffset? SessionStart { get; set; }
 }

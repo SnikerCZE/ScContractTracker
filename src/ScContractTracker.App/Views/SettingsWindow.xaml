@@ -5,8 +5,10 @@
         Style="{StaticResource WindowStyle}"
         Title="{svc:Tr Settings.Title}"
         Width="620" SizeToContent="Height" ResizeMode="NoResize"
+        MaxHeight="{x:Static SystemParameters.MaximizedPrimaryScreenHeight}"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
     <Border Style="{StaticResource Panel}" Margin="12">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
     <StackPanel Margin="8">
         <TextBlock Text="{svc:Tr Settings.GamePath}" Style="{StaticResource SectionLabel}" Margin="0,0,0,4" />
         <DockPanel>
@@ -61,6 +63,36 @@
         </CheckBox>
         <CheckBox x:Name="ClipboardBox" Content="{svc:Tr Settings.Clipboard}" Margin="0,4,0,0" />
 
+        <!-- Telemetrie hry (volitelný zdroj dat, výchozí vypnuto) -->
+        <TextBlock Text="{svc:Tr Settings.Telemetry}" Style="{StaticResource SectionLabel}" Margin="0,16,0,4" />
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                <Ellipse x:Name="TelemetryDot" Style="{StaticResource TelemetryDot}" />
+                <TextBlock x:Name="TelemetryStateText" Style="{StaticResource TelemetryText}" />
+            </StackPanel>
+            <CheckBox x:Name="TelemetryBox" Content="{svc:Tr Settings.TelemetryEnable}" />
+        </DockPanel>
+        <Grid Margin="0,6,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="170" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <TextBlock Text="{svc:Tr Settings.TelemetryPassphrase}" Style="{StaticResource FieldLabel}" Margin="0,0,0,2" />
+                <PasswordBox x:Name="TelemetryPassphraseBox" />
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+                <TextBlock Text="{svc:Tr Settings.TelemetryAddress}" Style="{StaticResource FieldLabel}" Margin="0,0,0,2" />
+                <TextBox x:Name="TelemetryAddressBox" />
+            </StackPanel>
+            <Button x:Name="TelemetryTestButton" Grid.Column="4" VerticalAlignment="Bottom" Content="{svc:Tr Settings.TelemetryTest}"
+                    Click="TelemetryTest_Click" />
+        </Grid>
+        <TextBlock Text="{svc:Tr Settings.TelemetryHelp}" Style="{StaticResource Muted}" TextWrapping="Wrap" FontSize="11" Margin="0,6,0,0" />
+
         <TextBlock Text="GitHub" Style="{StaticResource SectionLabel}" Margin="0,16,0,4" />
         <CheckBox x:Name="UpdatesBox" Content="{svc:Tr Settings.Updates}" />
         <CheckBox x:Name="PrereleaseBox" Content="{svc:Tr Settings.Prerelease}" />
@@ -70,5 +102,6 @@
             <Button Content="{svc:Tr Settings.Cancel}" IsCancel="True" Margin="8,0,0,0" MinWidth="90" />
         </StackPanel>
     </StackPanel>
+    </ScrollViewer>
     </Border>
 </Window>
