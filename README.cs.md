@@ -2,6 +2,10 @@
 
 [English](README.md) · **Čeština**
 
+[![Podpoř vývoj na Ko-fi](https://img.shields.io/badge/Podpo%C5%99%20v%C3%BDvoj%20na%20Ko--fi-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/snikercze)
+
+**Aplikace je a zůstane zdarma.** Pokud ti pomáhá, můžeš její vývoj dobrovolně podpořit – nic se tím neodemyká.
+
 Desktopová aplikace pro Windows, která ve hře **Star Citizen** sleduje tvoje přijaté kontrakty,
 měří, jak dlouho ti trvají, a počítá **výdělek v aUEC za hodinu**.
 
