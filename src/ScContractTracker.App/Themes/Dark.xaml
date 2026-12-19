@@ -747,6 +747,28 @@
     </Style>
 
     <!-- Štítek (typ kontraktu, počet) -->
+    <!-- Karta kontraktu obarvená podle výsledku (ukončené kontrakty v přehledu aktivních) -->
+    <Style x:Key="StatusCard" TargetType="Border" BasedOn="{StaticResource Card}">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Status}" Value="Completed">
+                <Setter Property="Background" Value="{StaticResource RowCompletedBrush}" />
+                <Setter Property="BorderBrush" Value="{StaticResource GoodBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Status}" Value="Failed">
+                <Setter Property="Background" Value="{StaticResource RowFailedBrush}" />
+                <Setter Property="BorderBrush" Value="{StaticResource DiamondBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Status}" Value="Abandoned">
+                <Setter Property="Background" Value="{StaticResource RowAbandonedBrush}" />
+                <Setter Property="BorderBrush" Value="{StaticResource BadBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Status}" Value="Withdrawn">
+                <Setter Property="Background" Value="{StaticResource RowAbandonedBrush}" />
+                <Setter Property="BorderBrush" Value="{StaticResource BadBrush}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
     <Style x:Key="Chip" TargetType="Border">
         <Setter Property="Background" Value="#16303F" />
         <Setter Property="BorderBrush" Value="#2F6283" />
@@ -755,6 +777,21 @@
         <Setter Property="Padding" Value="9,1,9,2" />
         <Setter Property="Margin" Value="0,0,8,0" />
         <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <!-- Štítek s výsledkem ukončeného kontraktu -->
+    <Style x:Key="StatusChip" TargetType="Border" BasedOn="{StaticResource Chip}">
+        <Setter Property="Background" Value="{StaticResource RowAbandonedBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource BadBrush}" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Status}" Value="Completed">
+                <Setter Property="Background" Value="{StaticResource ActiveFillBrush}" />
+                <Setter Property="BorderBrush" Value="{StaticResource GoodBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Status}" Value="Failed">
+                <Setter Property="Background" Value="{StaticResource RowFailedBrush}" />
+                <Setter Property="BorderBrush" Value="{StaticResource DiamondBrush}" />
+            </DataTrigger>
+        </Style.Triggers>
     </Style>
     <Style x:Key="ChipText" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource HeaderFont}" />

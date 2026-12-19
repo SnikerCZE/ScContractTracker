@@ -14,7 +14,8 @@ measures how long they take and calculates your **earnings in aUEC per hour**.
 - **Automatic contract tracking** – accepted, completed, failed, abandoned and ended on logout, with exact times.
 - **Active contracts overview** – compact cards with contract type, contractor, reward, time accepted
   and the **current objective** (what to do and where). Once an objective is done, the next one shows up right away.
-  Expand a card to see all details.
+  Expand a card to see all details. A finished contract stays in the overview, marked with its result,
+  until you press **Clear** or close the app (it is in History right away).
 - **Reward, contractor, description and objectives** are read from the mobiGlas when you open *Contracts › Accepted*.
 - **Acceptance fee** and **net earnings** (reward − fee).
 - **3 nearest locations** for each contract and what to do there.

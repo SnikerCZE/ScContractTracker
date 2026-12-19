@@ -15,7 +15,7 @@
         <svc:BindingProxy x:Key="VmProxy" Data="{Binding}" />
         <!-- ===== Kompaktní karta kontraktu (2–3 řádky): typ, zadavatel, název, přijetí, aktuální úkol, tlačítka ===== -->
         <DataTemplate x:Key="ContractCompact" DataType="{x:Type vm:ContractViewModel}">
-            <Border Style="{StaticResource Card}" Padding="12,9" Cursor="Hand">
+            <Border Style="{StaticResource StatusCard}" Padding="12,9" Cursor="Hand">
                 <Border.InputBindings>
                     <MouseBinding Gesture="LeftClick" Command="{Binding ToggleCommand}" />
                 </Border.InputBindings>
@@ -38,6 +38,12 @@
                     <DockPanel Grid.Column="1" LastChildFill="True">
                         <Border DockPanel.Dock="Left" Style="{StaticResource Chip}">
                             <TextBlock Text="{Binding TypeDisplay, Converter={StaticResource Upper}}" Style="{StaticResource ChipText}" />
+                        </Border>
+                        <!-- Ukončený kontrakt (zůstává v přehledu do vyčištění): výrazný štítek s výsledkem -->
+                        <Border DockPanel.Dock="Left" Style="{StaticResource StatusChip}"
+                                Visibility="{Binding IsFinished, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="{Binding StatusText, Converter={StaticResource Upper}}" Style="{StaticResource ChipText}"
+                                       Foreground="{StaticResource TextBrush}" />
                         </Border>
                         <Button DockPanel.Dock="Right" Content="✎" Padding="7,0" FontSize="12" Margin="6,0,0,0" ToolTip="{svc:Tr Edit.Title}"
                                 Command="{Binding DataContext.EditContractCommand, RelativeSource={RelativeSource AncestorType=Window}}"
@@ -536,6 +542,9 @@
                                     Command="{Binding CollapseAllCommand}" CommandParameter="active" />
                             <Button DockPanel.Dock="Right" Content="{svc:Tr Active.ExpandAll}" Padding="10,3" FontSize="11" Margin="0,0,14,0"
                                     Command="{Binding ExpandAllCommand}" CommandParameter="active" />
+                            <Button DockPanel.Dock="Right" Content="{svc:Tr Active.ClearFinished}" ToolTip="{svc:Tr Active.ClearFinishedHint}"
+                                    Padding="10,3" FontSize="11" Margin="0,0,14,0" Command="{Binding ClearFinishedCommand}"
+                                    Visibility="{Binding HasFinishedInActive, Converter={StaticResource BoolToVis}}" />
                             <Button DockPanel.Dock="Right" Content="{svc:Tr Active.CompleteAll}" Style="{StaticResource AccentButton}" Padding="10,3" FontSize="11" Margin="0,0,6,0"
                                     Command="{Binding CompleteAllCommand}" />
                             <Button DockPanel.Dock="Right" Content="{svc:Tr Active.AbandonAll}" Style="{StaticResource DangerButton}" Padding="10,3" FontSize="11" Margin="0,0,6,0"

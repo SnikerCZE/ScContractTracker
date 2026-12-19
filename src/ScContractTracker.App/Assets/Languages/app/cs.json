@@ -283,5 +283,7 @@
   "Active.DeadlineLeft": "⏱ {0}",
   "Active.DeadlineOver": "⏱ vypršel",
   "Active.Quantum": "Kvantový skok",
-  "About.Telemetry": "Aplikace je nezávislá na RSI a CIG a není jimi podporovaná. Se zapnutou telemetrií hry (volitelné, ve výchozím stavu vypnuto) čte z lokální telemetrické služby hry: sledovaný kontrakt (název, zadavatel, aktuální cíl, postup, časový limit), zůstatek aUEC, polohu, cíl kvantového skoku a stav hry. Do hry ani mimo tento počítač nic neodesílá."
+  "About.Telemetry": "Aplikace je nezávislá na RSI a CIG a není jimi podporovaná. Se zapnutou telemetrií hry (volitelné, ve výchozím stavu vypnuto) čte z lokální telemetrické služby hry: sledovaný kontrakt (název, zadavatel, aktuální cíl, postup, časový limit), zůstatek aUEC, polohu, cíl kvantového skoku a stav hry. Do hry ani mimo tento počítač nic neodesílá.",
+  "Active.ClearFinished": "Vyčistit",
+  "Active.ClearFinishedHint": "Odebere z přehledu už ukončené kontrakty. V historii zůstávají."
 }

@@ -283,5 +283,7 @@
   "Active.DeadlineLeft": "⏱ {0}",
   "Active.DeadlineOver": "⏱ expired",
   "Active.Quantum": "Quantum travel",
-  "About.Telemetry": "Independent of RSI and CIG and not endorsed or supported by them. With game telemetry turned on (optional, off by default) the app reads from the game's local telemetry service: the tracked contract (title, contractor, current objective, progress, time limit), the aUEC balance, your location, the quantum travel target and the game state. Nothing is sent to the game or off this computer."
+  "About.Telemetry": "Independent of RSI and CIG and not endorsed or supported by them. With game telemetry turned on (optional, off by default) the app reads from the game's local telemetry service: the tracked contract (title, contractor, current objective, progress, time limit), the aUEC balance, your location, the quantum travel target and the game state. Nothing is sent to the game or off this computer.",
+  "Active.ClearFinished": "Clear",
+  "Active.ClearFinishedHint": "Remove finished contracts from this overview. They stay in History."
 }

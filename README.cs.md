@@ -14,6 +14,8 @@ měří, jak dlouho ti trvají, a počítá **výdělek v aUEC za hodinu**.
 - **Automaticky zachytí kontrakty** – přijetí, dokončení, selhání, opuštění i ukončení při odhlášení, s přesným časem.
 - **Přehled aktivních kontraktů** – kompaktní karty s typem kontraktu, zadavatelem, odměnou, časem přijetí
   a **aktuálním úkolem** (co a kde udělat). Po splnění úkolu se hned ukáže další. Kartu jde rozbalit na všechny detaily.
+  Ukončený kontrakt zůstává v přehledu označený výsledkem, dokud nestiskneš **Vyčistit** nebo aplikaci nezavřeš
+  (v historii je hned).
 - **Odměna, zadavatel, popis a úkoly** se načtou z mobiGlasu, když otevřeš *Contracts › Accepted*.
 - **Poplatek za přijetí** a **čistý výdělek** (odměna − poplatek).
 - **3 nejbližší místa** ke každému kontraktu a co tam udělat.

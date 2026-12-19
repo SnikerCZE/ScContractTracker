@@ -114,6 +114,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     /// <summary>Jeden view model na kontrakt – sdílený aktivní kartou, historií i statistikami (drží stav rozbalení).</summary>
     private readonly Dictionary<string, ContractViewModel> _vms = new();
     private readonly HashSet<string> _expandedGroups = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Kontrakty ukončené za běhu aplikace zůstávají v přehledu aktivních, dokud je uživatel nevyčistí.</summary>
+    private readonly SessionContractList _sessionList = new();
 
     private AppSettings _settings;
     private IReadOnlyDictionary<string, GameLanguagePack> _gamePacks = new Dictionary<string, GameLanguagePack>();
@@ -211,6 +213,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         ToggleModeCommand = new RelayCommand(ToggleMode);
         CompleteAllCommand = new RelayCommand(() => FinishAll(ContractStatus.Completed));
         AbandonAllCommand = new RelayCommand(() => FinishAll(ContractStatus.Abandoned));
+        ClearFinishedCommand = new RelayCommand(() => { _sessionList.Clear(); Refresh(); });
         DeleteAllHistoryCommand = new RelayCommand(DeleteAllHistory);
         ExpandAllCommand = new RelayCommand(p => SetExpanded(p, true));
         CollapseAllCommand = new RelayCommand(p => SetExpanded(p, false));
@@ -253,6 +256,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public ObservableCollection<LanguageOption> GameLanguages { get; } = new();
 
     public bool HasNoActive => ActiveContracts.Count == 0;
+    /// <summary>V přehledu aktivních jsou i už ukončené kontrakty → nabídne se tlačítko „Vyčistit“.</summary>
+    public bool HasFinishedInActive => _sessionList.KeptCount > 0;
 
     /// <summary>Výchozí režim dokončení nově založených kontraktů (přepínač AUTO / MANU v Aktivních kontraktech).</summary>
     public bool DefaultManualMode
@@ -376,6 +381,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public ICommand ToggleModeCommand { get; }
     public ICommand CompleteAllCommand { get; }
     public ICommand AbandonAllCommand { get; }
+    public ICommand ClearFinishedCommand { get; }
     public ICommand DeleteAllHistoryCommand { get; }
     public ICommand ExpandAllCommand { get; }
     public ICommand CollapseAllCommand { get; }
@@ -524,10 +530,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         var all = _tracker.Snapshot();
         Enrich(all);
 
-        Sync(ActiveContracts, all.Where(c => c.Status == ContractStatus.Active).OrderByDescending(c => c.AcceptedAt).ToList());
+        // Aktivní + kontrakty ukončené za běhu aplikace (ty jsou zároveň už v historii).
+        Sync(ActiveContracts, _sessionList.Select(all, DateTimeOffset.UtcNow));
         Sync(HistoryContracts, all.Where(c => c.Status != ContractStatus.Active).OrderByDescending(c => c.AcceptedAt).ToList());
         foreach (var gone in _vms.Keys.Except(all.Select(c => c.Id)).ToList()) _vms.Remove(gone);
         OnPropertyChanged(nameof(HasNoActive));
+        OnPropertyChanged(nameof(HasFinishedInActive));
         RefreshStats(all);
         RefreshRewards(all);
     }
@@ -976,7 +984,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private void FinishAll(ContractStatus status)
     {
         var L = Loc.Instance;
-        var ids = ActiveContracts.Select(v => v.Id).ToList();
+        var ids = ActiveContracts.Where(v => v.IsActive).Select(v => v.Id).ToList();
         if (ids.Count == 0) return;
         var key = status == ContractStatus.Completed ? "Confirm.CompleteAll" : "Confirm.AbandonAll";
         if (MessageBox.Show(L.Format(key, ids.Count), L["App.Title"], MessageBoxButton.YesNo, MessageBoxImage.Question)
